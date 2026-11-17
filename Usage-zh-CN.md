@@ -44,10 +44,17 @@ flowchart LR
 | `list` | `list -All` | 存活的代理、各自在做什么、未读消息；`-All` 加上已结束的，各带其 `exitCode` |
 | `status` | `status -BodyFile step.txt` | 代理报告自己当前在做什么 |
 | `send` | `send claude-1 -BodyFile note.md`，`send parent -BodyFile result.md` | 给某个代理或你的父代理发消息 |
+| `note`、`notes` | `note -Title plan -BodyFile plan.md`，`notes`，`notes <id>` | 写入或读取团队笔记本；每条新笔记会给其他每个成员发一封邮件，每次启动的第一条消息列出最新的标题 |
 | `read` | `read -Wait 600`，`read claude-1 -Lines 40` | 等待你的消息，或读取某个代理的窗格 |
 | `focus` | `focus claude-1`、`focus -Next` | 让多路复用器切换到某个代理的窗格；`-Next` / `-Prev` 按侧边栏的顺序逐个切换 |
-| `stop` | `stop claude-1` | 关闭代理的窗格及其进程；已结束的代理回答 `ok` 并带 `already`（`exited`、`stopped` 或 `lost`） |
+| `peek` | `peek claude-1 -Lines 40` | 读取成员的实时窗格，不向其中输入任何内容 |
+| `stop` | `stop claude-1`、`stop claude-1 -Generation` | 自下而上结束代理及其启动的所有代理；被中断的停止会在下一轮完成；`-Generation` 只结束它打开的各代，保留成员；已结束的代理回答 `ok` 并带 `already`（`exited`、`stopped` 或 `lost`） |
+| `drop` | `drop claude-1` | 由人停止团队会话中的成员；其保留的 shell 仍然保留 |
+| `resume` | `resume claude-1`、`resume claude-1 -Fresh` | 把已停止的代理作为带着原对话的新成员恢复，或重试侧边栏标为 `recover` 的成员；`-Fresh` 用新对话启动；只要仍有存活进程可能占用该对话就会被拒绝 |
+| `up` | `up -Client claude -- --model opus` | 启动团队：领导者、侧边栏和视图；视图关闭、服务器被杀或重启之后再次运行，可找回视图、侧边栏和丢失的成员；已停止的团队会被退役并启动新团队 |
+| `restore` | `restore` | 把本团队每个丢失的成员恢复为它的下一代；其旧终端作为保留的 shell 留下 |
 | `sidebar` | `sidebar`，`sidebar -Close` | 重新打开侧边栏分屏，或在本会话剩余时间内关闭它 |
+| `kept` | `kept`、`kept -Close t7` | 列出团队保留的 shell（`restore` 之后留下的代理旧终端）；`-Close <address>` 关闭其中一个；只供人使用，在代理窗格中会被拒绝 |
 | `version` | `version`，`--version` | 二进制文件的版本，用来分辨窗格运行的是哪一个；在多路复用器之外也能用 |
 
 退出码 0 表示成功，1 表示错误，2 表示拒绝或用法错误；失败时由 `check` 指明原因。
@@ -104,6 +111,10 @@ flowchart LR
 
 重新打开的视图（`resume`、代理的视图被关闭后的 `focus`，或在个人窗格中运行的 `sidebar`）在调用者的窗口中打开，旁边带一个侧边栏，而不是在团队负责人的窗口中：每个代理视图都有一个侧边栏。
 
+## 保留的 shell
+
+当 `restore` 或 `up` 在代理的终端丢失后把它带回来时，代理在新的终端中运行，而它的旧终端作为普通 shell 保持打开；旧窗格仍显示它。`restore` 和 `up` 不会为新终端打开视图：`focus <name>` 会打开一个。侧边栏在代理上方的 `kept shells` 下列出这些 shell：用 `j`/`k` 选中一个，按 Enter，再按 `y` 关闭它（按其他任意键则保留）。在团队会话的窗格中，`kept` 列出它们，`kept -Close <address>` 关闭其中一个；只有 hc 仍显示它处于打开状态并由本团队保留时才会关闭。关闭的 shell 不会再回来，`stop` 和 `restore` 也从不关闭它。
+
 ## 安全检查
 
 代理启动时关闭了权限提示，所以 mux-agents 从不给代理超出其调用者已有的权限。除非满足以下条件，`spawn` 会被拒绝并指明检查项：
@@ -148,6 +159,8 @@ copilot plugin marketplace update mux-agents && copilot plugin update mux-agents
 原因：每个代理窗格和侧边栏都按启动时的绝对路径运行二进制文件，所以重启前会一直使用旧版本。从 0.1 升级时顺序最重要：0.1 的命名互斥体和 0.2 的锁文件不会互相串行，所以 0.1 的窗格和 0.2 的命令绝不能同时运行。在 0.2.x 内，状态文件夹以及记录、邮件和锁文件的格式保持不变。
 
 对于像本插件这样的第三方插件市场，Claude Code 默认关闭后台自动更新。要开启它，打开 `/plugin`，进入 **Marketplaces**，选择 `mux-agents`，再选择 **Enable auto-update**。之后 Claude Code 会在会话中你发出第一条消息后的十分钟内刷新插件市场并更新磁盘上的插件；已在运行的窗格在你重启它们之前保留原来的二进制文件。
+
+从 0.2 升级到 0.3:由 0.2 启动且尚未运行的代理窗格会拒绝启动("started by an older mux-agent")。运行 `stop <name>` 结束它,然后启动一个新代理。
 
 ## 故障排查
 
