@@ -4,7 +4,7 @@
 
 ## 目的
 
-在 Linux 和 macOS 上，.NET 8.0.0–8.0.31、9.0.0–9.0.20、10.0.0–10.0.12 以及 11.0 预览版到 RC 1，会让其他本地用户通过命名互斥体和共享内存清除或替换文件内容、放宽文件夹权限或获得更高权限（[GHSA-2j93-m82w-73j2](https://github.com/advisories/GHSA-2j93-m82w-73j2)）。在这些平台上，每个动词、`watch` 和启动器都会打开命名互斥体（`Use-MuxAgentLock`）。问题 #25：拒绝这样的运行时，除非用户按名称选择接受。
+在 Linux 和 macOS 上，.NET 8.0.0–8.0.31、9.0.0–9.0.20、10.0.0–10.0.12 以及 11.0 预览版到 RC 1，会让其他本地用户通过命名互斥体和共享内存清除或替换文件内容、放宽文件夹权限或获得更高权限（[GHSA-2j93-m82w-73j2](https://github.com/advisories/GHSA-2j93-m82w-73j2)）。在这些平台上，每个动词、`watch` 和启动器都会打开命名互斥体（`Use-MuxAgentLock`）。拒绝这样的运行时，除非用户按名称选择接受。
 
 ## 决定（目标“address all issues”下 PM 的决定）
 
@@ -12,7 +12,7 @@
 2. 覆盖开关：`MUX_AGENTS_ALLOW_AFFECTED_DOTNET` 恰好设为 `1`。此时回复带有 `advisory`。
 3. 版本取自正在运行的运行时的 `AssemblyInformationalVersion`（持有 `[object]` 的程序集），绝不取 `$PSVersionTable`。
 4. 不检查 Windows。
-5. 已修复的运行时可能无法创建命名互斥体（没有用户数据库条目的 uid；dotnet/runtime#136236，见于 10.0.13）。创建会重试一次；第二次失败以 2 `lock` 拒绝，并指出 `XDG_RUNTIME_DIR`。
+5. 已修复的运行时可能无法创建命名互斥体（没有用户数据库条目的 uid，见于 10.0.13）。创建会重试一次；第二次失败以 2 `lock` 拒绝，并指出 `XDG_RUNTIME_DIR`。
 6. 合入 main，不打 v0.1.1 标签；v0.1.0 的 zip 早于此检查。
 
 ## 版本规则
